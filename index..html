@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Formulario de Contacto</title>
+    <style>
+        /* Estilos básicos para el formulario */
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #333;
+        }
+        .container {
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 450px;
+            margin: 20px;
+        }
+        h1 {
+            text-align: center;
+            color: #1a4d3d;
+            margin-bottom: 25px;
+        }
+        .form-group {
+            margin-bottom: 18px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            font-size: 0.95rem;
+        }
+        input[type="text"],
+        input[type="email"],
+        input[type="tel"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+        input:focus {
+            border-color: #1a4d3d;
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(26, 77, 61, 0.2);
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #1a4d3d;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            font-weight: bold;
+            transition: background-color 0.3s, opacity 0.3s;
+        }
+        button:hover:not(:disabled) {
+            background-color: #0e3026;
+        }
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        /* Mensajes de error */
+        .error-message {
+            color: #d9534f;
+            font-size: 0.85rem;
+            margin-top: 4px;
+            min-height: 1.2em; /* Mantiene el espacio */
+        }
+        /* Contenedor de estado (éxito/error de servidor) */
+        #status-message {
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-weight: bold;
+            border: 1px solid transparent;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border-color: #c3e6cb;
+        }
+        .failure {
+            background-color: #f8d7da;
+            color: #721c24;
+            border-color: #f5c6cb;
+        }
+        .privacy-note {
+            font-size: 0.8rem;
+            color: #666;
+            text-align: center;
+            margin-top: 20px;
+            padding-top: 10px;
+            border-top: 1px solid #eee;
+        }
+    </style>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('contactForm');
+            const statusMessage = document.getElementById('status-message');
+            const honeypot = document.getElementById('email_check');
+
+            // Función para mostrar mensajes de estado con ARIA-live
+            const setStatus = (message, isSuccess) => {
+                statusMessage.textContent = message;
+                statusMessage.className = isSuccess ? 'success' : 'failure';
+                statusMessage.setAttribute('aria-live', 'polite');
+                statusMessage.style.display = 'block';
+            };
+
+            // Función para ocultar todos los mensajes de error
+            const clearErrors = () => {
+                const errorElements = form.querySelectorAll('.error-message');
+                errorElements.forEach(el => el.textContent = '');
+                statusMessage.style.display = 'none';
+                statusMessage.removeAttribute('aria-live');
+                statusMessage.className = '';
+            };
+
+            // Validación de patrón genérica
+            const validateField = (input, regex, minLength, errorMessage) => {
+                const value = input.value.trim();
+                const errorElement = document.getElementById(`${input.name}-error`);
+
+                if (value.length < minLength) {
+                    errorElement.textContent = `Mínimo ${minLength} caracteres requeridos.`;
+                    input.setAttribute('aria-invalid', 'true');
+                    return false;
+                }
+                if (regex && !regex.test(value)) {
+                    errorElement.textContent = errorMessage;
+                    input.setAttribute('aria-invalid', 'true');
+                    return false;
+                }
+                
+                errorElement.textContent = '';
+                input.setAttribute('aria-invalid', 'false');
+                return true;
+            };
+
+            // Evento de envío del formulario
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                clearErrors();
+                
+                let isValid = true;
+
+                // 1. Validaciones del lado del cliente
+                isValid &= validateField(form.nombre, /^[A-Za-zÑñÁáÉéÍíÓóÚú\s]{2,}$/, 2, 'Solo letras y espacios, mínimo 2 caracteres.');
+                isValid &= validateField(form.cedula, /^\d+$/, 1, 'Solo se permiten números.');
+                // Patrón de teléfono: opcional "+" y código de 1 a 3 dígitos, seguido de 8 a 15 dígitos.
+                isValid &= validateField(form.telefono, /^(\+\d{1,3})?\s?\d{8,15}$/, 8, 'Formato inválido. Use +1XXXXXXXXXX o 0XXXXXXXXX.');
+                isValid &= validateField(form.ciudad, /^[A-Za-zÑñÁáÉéÍíÓóÚú\s]{2,}$/, 2, 'Solo letras y espacios, mínimo 2 caracteres.');
+                
+                // Validación de correo electrónico más estricta (aunque HTML5 type="email" ya hace la básica)
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                isValid &= validateField(form.correo, emailRegex, 5, 'Formato de correo electrónico inválido.');
+
+                if (!isValid) {
+                    setStatus('Por favor, corrige los campos marcados.', false);
+                    return;
+                }
+
+                // 2. Comprobación Honeypot
+                if (honeypot.value !== '') {
+                    // Si el honeypot tiene valor, simula el éxito.
+                    setStatus('Su formulario se ha Guardado correctamente', true); // Mensaje simplificado
+                    form.reset();
+                    return;
+                }
+
+                // 3. Generación y descarga del archivo (Client-Side)
+                const formData = new FormData(form);
+                const submitButton = form.querySelector('button');
+
+                submitButton.disabled = true;
+                submitButton.textContent = 'Generando archivo...';
+                
+                try {
+                    let fileContent = '--- Respuestas del Formulario de Contacto ---\n\n';
+                    const timestamp = new Date().toLocaleString('es-ES');
+                    fileContent += `Fecha y Hora: ${timestamp}\n\n`;
+
+                    for (const [key, value] of formData.entries()) {
+                        // Evitar el campo honeypot en el archivo
+                        if (key === 'email_check') continue;
+
+                        // Formatear la clave (ej. 'nombre' -> 'Nombre')
+                        const formattedKey = key.charAt(0).toUpperCase() + key.slice(1) + (key.toLowerCase() === 'cedula' ? ' de Identidad' : '');
+                        
+                        fileContent += `${formattedKey}: ${value}\n`;
+                    }
+
+                    // Crear un Blob (archivo virtual) con el contenido
+                    const blob = new Blob([fileContent], { type: 'text/plain;charset=utf-8' });
+                    
+                    // Usar el nombre de la persona para el archivo, sanitizándolo
+                    const nameForFile = form.nombre.value.trim().replace(/\s/g, '_').substring(0, 30);
+                    const filename = `Contacto_${nameForFile}_${new Date().getTime()}.txt`; // Usamos .txt para compatibilidad universal
+
+                    // Crear un enlace temporal para la descarga
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = filename;
+                    a.style.display = 'none';
+                    document.body.appendChild(a); 
+                    
+                    // Programáticamente, simular el clic para iniciar la descarga
+                    a.click();
+
+                    // Limpiar el objeto URL y el elemento temporal
+                    URL.revokeObjectURL(a.href);
+                    document.body.removeChild(a);
+
+                    // --- CAMBIO AQUÍ: Mensaje simplificado para el usuario ---
+                    setStatus('Su formulario se ha Guardado correctamente', true);
+                    
+                    form.reset(); // Limpiar el formulario en caso de éxito
+
+                } catch (error) {
+                    console.error('Error al generar o descargar el archivo:', error);
+                    setStatus('Error inesperado. No se pudo generar el archivo de descarga.', false);
+                } finally {
+                    submitButton.disabled = false;
+                    submitButton.textContent = 'Enviar Mensaje';
+                }
+            });
+        });
+    </script>
+</head>
+<body>
+    <div class="container">
+        <h1>Contacto</h1>
+        
+        <!-- Contenedor ARIA-live para mensajes de estado -->
+        <div id="status-message" role="status" style="display: none;" aria-live="assertive"></div>
+        
+        <form id="contactForm" method="POST" novalidate>
+            
+            <!-- Campo honeypot (oculto) para reducir spam -->
+            <div style="display:none;" aria-hidden="true">
+                <label for="email_check">Por favor, deja este campo vacío:</label>
+                <input type="text" id="email_check" name="email_check" tabindex="-1" autocomplete="off">
+            </div>
+
+            <!-- Campo Nombre -->
+            <div class="form-group">
+                <label for="nombre">Nombre Completo (*)</label>
+                <input type="text" id="nombre" name="nombre" placeholder="Escribe tu nombre y apellido" required 
+                       minlength="2" 
+                       pattern="[A-Za-zÑñÁáÉéÍíÓóÚú\s]{2,}" 
+                       aria-describedby="nombre-error">
+                <div id="nombre-error" class="error-message" role="alert" aria-atomic="true"></div>
+            </div>
+
+            <!-- Campo Cédula -->
+            <div class="form-group">
+                <label for="cedula">Cédula de Identidad (*)</label>
+                <input type="text" id="cedula" name="cedula" placeholder="Solo números, sin guiones" required 
+                       pattern="[0-9]+" 
+                       aria-describedby="cedula-error">
+                <div id="cedula-error" class="error-message" role="alert" aria-atomic="true"></div>
+            </div>
+
+            <!-- Campo Número de Teléfono -->
+            <div class="form-group">
+                <label for="telefono">Número de Teléfono (*)</label>
+                <input type="tel" id="telefono" name="telefono" placeholder="+1XXXXXXXXXX o 0XXXXXXXXX" required 
+                       minlength="8"
+                       pattern="^(\+\d{1,3})?\s?\d{8,15}$" 
+                       aria-describedby="telefono-error">
+                <div id="telefono-error" class="error-message" role="alert" aria-atomic="true"></div>
+            </div>
+
+            <!-- Campo Ciudad donde vives -->
+            <div class="form-group">
+                <label for="ciudad">Ciudad donde vives (*)</label>
+                <input type="text" id="ciudad" name="ciudad" placeholder="Ej. Santo Domingo" required 
+                       minlength="2"
+                       pattern="[A-Za-zÑñÁáÉéÍíÓóÚú\s]{2,}" 
+                       aria-describedby="ciudad-error">
+                <div id="ciudad-error" class="error-message" role="alert" aria-atomic="true"></div>
+            </div>
+
+            <!-- Campo Correo Electrónico -->
+            <div class="form-group">
+                <label for="correo">Correo Electrónico (*)</label>
+                <input type="email" id="correo" name="correo" placeholder="ejemplo@dominio.com" required 
+                       aria-describedby="correo-error">
+                <div id="correo-error" class="error-message" role="alert" aria-atomic="true"></div>
+            </div>
+            
+            <button type="submit">Terminar Formulario</button>
+        </form>
+
+        <p class="privacy-note">
+            (*) Campos obligatorios. Al finalizar, el sistema generará un archivo de texto con las respuestas en tu dispositivo.
+        </p>
+    </div>
+</body>
+</html>
